@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type React from 'react';
+import React from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
 import { formatDuration } from '../utils/formatters.js';
@@ -15,6 +15,7 @@ import {
 } from '../utils/computeStats.js';
 import type { ModelMetrics } from '../contexts/SessionContext.js';
 import { useSessionStats } from '../contexts/SessionContext.js';
+import type { LlmRole } from '@google/gemini-cli-core';
 
 const METRIC_COL_WIDTH = 28;
 const MODEL_COL_WIDTH = 22;
@@ -24,6 +25,7 @@ interface StatRowProps {
   values: Array<string | React.ReactElement>;
   isSubtle?: boolean;
   isSection?: boolean;
+  color?: string;
 }
 
 const StatRow: React.FC<StatRowProps> = ({
@@ -31,12 +33,13 @@ const StatRow: React.FC<StatRowProps> = ({
   values,
   isSubtle = false,
   isSection = false,
+  color,
 }) => (
   <Box>
     <Box width={METRIC_COL_WIDTH}>
       <Text
         bold={isSection}
-        color={isSection ? theme.text.primary : theme.text.link}
+        color={color || (isSection ? theme.text.primary : theme.text.link)}
       >
         {isSubtle ? `  ↳ ${title}` : title}
       </Text>
@@ -84,6 +87,14 @@ export const ModelStatsDisplay: React.FC = () => {
   const hasCached = activeModels.some(
     ([, metrics]) => metrics.tokens.cached > 0,
   );
+
+  const uniqueRoles = Array.from(
+    new Set(
+      activeModels.flatMap(
+        ([, metrics]) => Object.keys(metrics.roles || {}) as LlmRole[],
+      ),
+    ),
+  ).sort();
 
   return (
     <Box
@@ -219,6 +230,79 @@ export const ModelStatsDisplay: React.FC = () => {
           </Text>
         ))}
       />
+
+      {uniqueRoles.length > 0 && (
+        <>
+          <Box height={1} />
+          <StatRow title="Roles" values={[]} isSection />
+          {uniqueRoles.map((role) => (
+            <React.Fragment key={role}>
+              <StatRow
+                title={role}
+                values={[]}
+                isSubtle
+                color={theme.text.accent}
+              />
+              <StatRow
+                title="    Requests"
+                color={theme.text.secondary}
+                values={getModelValues((m) => {
+                  const roleMetrics = m.roles[role];
+                  return (
+                    <Text color={theme.text.primary}>
+                      {roleMetrics
+                        ? roleMetrics.totalRequests.toLocaleString()
+                        : '-'}
+                    </Text>
+                  );
+                })}
+              />
+              <StatRow
+                title="    Input"
+                color={theme.text.secondary}
+                values={getModelValues((m) => {
+                  const roleMetrics = m.roles[role];
+                  return (
+                    <Text color={theme.text.primary}>
+                      {roleMetrics
+                        ? roleMetrics.tokens.input.toLocaleString()
+                        : '-'}
+                    </Text>
+                  );
+                })}
+              />
+              <StatRow
+                title="    Output"
+                color={theme.text.secondary}
+                values={getModelValues((m) => {
+                  const roleMetrics = m.roles[role];
+                  return (
+                    <Text color={theme.text.primary}>
+                      {roleMetrics
+                        ? roleMetrics.tokens.candidates.toLocaleString()
+                        : '-'}
+                    </Text>
+                  );
+                })}
+              />
+              <StatRow
+                title="    Cache Reads"
+                color={theme.text.secondary}
+                values={getModelValues((m) => {
+                  const roleMetrics = m.roles[role];
+                  return (
+                    <Text color={theme.text.secondary}>
+                      {roleMetrics
+                        ? roleMetrics.tokens.cached.toLocaleString()
+                        : '-'}
+                    </Text>
+                  );
+                })}
+              />
+            </React.Fragment>
+          ))}
+        </>
+      )}
     </Box>
   );
 };
